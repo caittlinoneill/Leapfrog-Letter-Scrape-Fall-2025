@@ -1,0 +1,56 @@
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+
+states = [
+    'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN',
+    'IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV',
+    'NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN',
+    'TX','UT','VT','VA','WA','WV','WI','WY'
+]
+
+## add your API key here: API_KEY = 
+
+API_URL_TEMPLATE = (
+    "https://blink.atlasworks.com/api/v01/searchResult/"
+    "HospitalLocations20251101/SearchResults"
+    "?apiKey={api_key}&f.state={state}"
+)
+
+results = []
+
+def scrape_hospitals(state):
+    url = API_URL_TEMPLATE.format(api_key=API_KEY, state=state)
+    response = requests.get(url)
+
+    if response.status_code != 200:
+        print(f"Failed for {state}")
+        return
+
+    data = response.json()
+    html_content = data.get("response", {}).get("html", "")
+
+    if not html_content:
+        print(f"No HTML for {state}")
+        return
+
+    soup = BeautifulSoup(html_content, "html.parser")
+    hospitals = soup.find_all("div", class_="itemWrapper leapfrogSearchResult")
+
+    for h in hospitals:
+        results.append({
+            "Hospital": h.get("data-name", "N/A"),
+            "State": state,
+            "Grade": h.get("data-grade", "N/A")
+        })
+
+
+# Run scraper for all states
+for s in states:
+    scrape_hospitals(s)
+
+# Save CSV
+df = pd.DataFrame(results)
+df.to_csv("leapfrog_fall_2025_grades.csv", index=False)
+
+print("CSV saved as leapfrog_fall_2025_grades.csv")
